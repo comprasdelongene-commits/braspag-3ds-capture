@@ -305,7 +305,7 @@ app.post('/api/enroll', async (req, res) => {
     DeviceInfo: { IpAddress: clientIp(req), Channel: 'Browser' },
     Order: { ProductCode: 'PHY' },
     AuthNotifyOnly: false,
-    ChallengeWindowSize: 'FullScreen',
+    ChallengeWindowSize: '390x400',
     BrowserInfo: {
       UserAgent: str(bi.userAgent || req.headers['user-agent'], 2048),
       ScreenWidth: str(bi.screenWidth) || '0',
