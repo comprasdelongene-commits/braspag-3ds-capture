@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b5ed7" />
+<title>Captura 3DS Cielo – MPI V3</title>
+<style>
+  :root { --bg:#f3f5f9; --card:#fff; --txt:#1c2430; --muted:#667085; --pri:#0b5ed7; --ok:#137a3a; --warn:#a15c00; --err:#b42318; --bd:#d9dee7; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--txt); font-size:16px; }
+  header { background:var(--pri); color:#fff; padding:16px; padding-top:calc(16px + env(safe-area-inset-top)); }
+  header h1 { margin:0; font-size:19px; }
+  header p { margin:4px 0 0; font-size:13px; opacity:.9; }
+  main { max-width:640px; margin:0 auto; padding:14px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:14px; padding:14px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .card h2 { margin:0 0 10px; font-size:16px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; font-weight:600; }
+  input, select { width:100%; font-size:16px; padding:12px; border:1px solid var(--bd); border-radius:10px; background:#fff; color:var(--txt); }
+  input:focus, select:focus { outline:2px solid #bcd3fb; border-color:var(--pri); }
+  .row { display:flex; gap:10px; }
+  .row > div { flex:1; min-width:0; }
+  .seg { display:flex; border:1px solid var(--bd); border-radius:10px; overflow:hidden; }
+  .seg button { flex:1; padding:12px; border:0; background:#fff; font-size:15px; color:var(--txt); }
+  .seg button.on { background:var(--pri); color:#fff; font-weight:700; }
+  .meta { font-size:12px; color:var(--muted); margin-top:8px; word-break:break-all; }
+  button.primary { width:100%; margin-top:14px; padding:15px; font-size:17px; font-weight:700; border:0; border-radius:12px; background:var(--pri); color:#fff; }
+  button.primary:disabled { background:#9bb7e6; }
+  button.secondary { padding:11px 14px; font-size:15px; border:1px solid var(--pri); background:#fff; color:var(--pri); border-radius:10px; font-weight:600; }
+  .badge { display:inline-block; padding:6px 12px; border-radius:999px; font-weight:700; font-size:14px; }
+  .b-ok { background:#e3f5e9; color:var(--ok); } .b-warn { background:#fff3df; color:var(--warn); } .b-err { background:#fde8e6; color:var(--err); } .b-info { background:#e7effd; color:var(--pri); }
+  .kv { display:flex; align-items:flex-start; gap:8px; padding:9px 0; border-bottom:1px dashed var(--bd); }
+  .kv .k { width:96px; flex:none; font-size:13px; color:var(--muted); font-weight:700; padding-top:2px; }
+  .kv .v { flex:1; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:13px; word-break:break-all; }
+  .kv button { flex:none; border:0; background:#eef2f8; border-radius:8px; padding:6px 9px; font-size:12px; color:var(--pri); font-weight:700; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:10px; overflow:auto; font-size:12.5px; white-space:pre-wrap; word-break:break-all; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .hidden { display:none !important; }
+  #statusLine { font-size:13px; color:var(--muted); margin-top:10px; min-height:18px; }
+  .err-box { background:#fde8e6; color:var(--err); border-radius:10px; padding:10px; font-size:13px; white-space:pre-wrap; word-break:break-word; margin-top:10px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Captura 3DS Cielo / Braspag</h1>
+  <p>MPI V3 · Produção · <span id="envLabel">PRD</span></p>
+</header>
+<main>
+  <form id="form" class="card" autocomplete="on" novalidate>
+    <h2>Dados da transação</h2>
+    <label>Tipo do cartão</label>
+    <div class="seg" id="tipoSeg">
+      <button type="button" data-v="debit" class="on">Débito</button>
+      <button type="button" data-v="credit">Crédito</button>
+    </div>
+    <div class="row">
+      <div>
+        <label for="valor">Valor (R$)</label>
+        <input id="valor" inputmode="decimal" placeholder="10,00" value="10,00" />
+      </div>
+      <div id="parcelasBox" class="hidden">
+        <label for="parcelas">Parcelas</label>
+        <select id="parcelas"></select>
+      </div>
+    </div>
+
+    <h2 style="margin-top:18px">Cartão</h2>
+    <label for="cardNumber">Número do cartão</label>
+    <input id="cardNumber" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23" />
+    <div class="row">
+      <div>
+        <label for="mes">Mês (MM)</label>
+        <input id="mes" inputmode="numeric" autocomplete="cc-exp-month" maxlength="2" placeholder="03" />
+      </div>
+      <div>
+        <label for="ano">Ano (AAAA)</label>
+        <input id="ano" inputmode="numeric" autocomplete="cc-exp-year" maxlength="4" placeholder="2029" />
+      </div>
+    </div>
+    <label for="nome">Nome no cartão</label>
+    <input id="nome" autocomplete="cc-name" placeholder="Nome como está no cartão" />
+
+    <h2 style="margin-top:18px">Comprador / cobrança</h2>
+    <label for="doc">CPF/CNPJ</label>
+    <input id="doc" inputmode="numeric" placeholder="Somente números" maxlength="18" />
+    <label for="email">E-mail</label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" value="fsfernandes15@gmail.com" />
+    <label for="fone">Telefone (DDD + número)</label>
+    <input id="fone" inputmode="tel" autocomplete="tel" placeholder="11999990001" />
+    <label for="endereco">Endereço (logradouro e número)</label>
+    <input id="endereco" autocomplete="street-address" placeholder="Av. Paulista, 1000" />
+    <label for="complemento">Complemento (opcional)</label>
+    <input id="complemento" placeholder="Apto 42" />
+    <div class="row">
+      <div style="flex:2">
+        <label for="cidade">Cidade</label>
+        <input id="cidade" autocomplete="address-level2" />
+      </div>
+      <div>
+        <label for="uf">UF</label>
+        <input id="uf" maxlength="2" autocomplete="address-level1" style="text-transform:uppercase" />
+      </div>
+    </div>
+    <label for="cep">CEP</label>
+    <input id="cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="01310-100" />
+
+    <div class="meta" id="metaInfo">Pedido: <span id="orderLbl">-</span> · IP: <span id="ipLbl">-</span></div>
+
+    <button type="button" class="primary" id="btnAuth" disabled>Autenticar 3DS</button>
+    <div id="statusLine">Carregando MPI...</div>
+    <div id="formErr" class="err-box hidden"></div>
+  </form>
+
+  <section id="result" class="card hidden">
+    <h2>Resultado</h2>
+    <div><span id="badge" class="badge b-info">-</span></div>
+    <div class="meta" id="reasonLbl"></div>
+    <div id="kvList" style="margin-top:8px"></div>
+
+    <h2 style="margin-top:16px">ExternalAuthentication (Cielo)</h2>
+    <pre id="jsonExt"></pre>
+    <div class="actions"><button type="button" class="secondary" id="copyExt">Copiar JSON</button></div>
+
+    <h2 style="margin-top:16px" id="payTitle">Payment para autorização</h2>
+    <pre id="jsonPay"></pre>
+    <div class="actions"><button type="button" class="secondary" id="copyPay">Copiar JSON</button></div>
+
+    <div class="actions" style="margin-top:14px"><button type="button" class="secondary" id="btnNew">Nova autenticação</button></div>
+    <p class="hint">O <b>Xid</b> costuma vir <i>null</i> no 3DS 2.x. O <b>ReferenceID</b> enviado é o <code>referenceId</code> do INIT; o <code>DirectoryServerTransactionId</code> aparece acima para conferência.</p>
+  </section>
+</main>
+
+<script src="https://mpi.braspag.com.br/Scripts/V3/mpi.js"><\/script>
+<script src="https://mpi.braspag.com.br/Scripts/V3/mpiHelpers.js"><\/script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var tipo = "debit";
+  var mpiLoaded = false, mpiReady = false, busy = false;
+  var session = null; // { sessionId, referenceId, token, orderNumber }
+  var lastForm = null;
+  var orderNumber = "";
+
+  var sel = $("parcelas");
+  for (var i = 1; i <= 12; i++) { var o = document.createElement("option"); o.value = i; o.textContent = i + "x"; sel.appendChild(o); }
+
+  function newOrder() { orderNumber = "PED-" + Date.now(); $("orderLbl").textContent = orderNumber; }
+  newOrder();
+
+  fetch("/api/ip").then(function (r) { return r.json(); }).then(function (d) { $("ipLbl").textContent = d.ip || "-"; }).catch(function () {});
+  fetch("/api/config").then(function (r) { return r.json(); }).then(function (d) {
+    $("envLabel").textContent = d.environment + (d.configured ? "" : " · credenciais não configuradas");
+  }).catch(function () {});
+
+  Array.prototype.forEach.call(document.querySelectorAll("#tipoSeg button"), function (b) {
+    b.addEventListener("click", function () {
+      tipo = b.getAttribute("data-v");
+      Array.prototype.forEach.call(document.querySelectorAll("#tipoSeg button"), function (x) { x.classList.toggle("on", x === b); });
+      $("parcelasBox").classList.toggle("hidden", tipo !== "credit");
+    });
+  });
+
+  function setStatus(t) { $("statusLine").textContent = t || ""; }
+  function showErr(t) { var e = $("formErr"); if (!t) { e.classList.add("hidden"); e.textContent = ""; return; } e.textContent = t; e.classList.remove("hidden"); }
+  function onlyDigits(s) { return String(s || "").replace(/\D/g, ""); }
+  function parseValor(v) {
+    v = String(v || "").trim().replace(/[R$\s]/g, "");
+    if (!v) return 0;
+    if (v.indexOf(",") >= 0) v = v.replace(/\./g, "").replace(",", ".");
+    var n = parseFloat(v);
+    return isNaN(n) ? 0 : Math.round(n * 100);
+  }
+
+  // ---------- MPI V3 ----------
+  function loadMpi() {
+    if (typeof MPI === "undefined") { setStatus("Não foi possível carregar o script MPI V3."); return; }
+    MPI.load({
+      Environment: "PRD",
+      Debug: false,
+      onLoadComplete: function () { mpiLoaded = true; $("btnAuth").disabled = false; setStatus("Pronto para autenticar."); },
+      onReady: function () { mpiReady = true; if (pendingAfterReady) { var f = pendingAfterReady; pendingAfterReady = null; f(); } },
+      onError: function (e) {
+        busy = false; $("btnAuth").disabled = false;
+        renderResult({ status: null, errorEvent: e || {}, referenceId: session && session.referenceId });
+      },
+      onValidationRequired: function (ev) { doValidate(ev && ev.TransactionId); },
+      cardNumberReader: function () { return onlyDigits($("cardNumber").value); }
+    });
+  }
+  var pendingAfterReady = null;
+  if (document.readyState === "complete") loadMpi(); else window.addEventListener("load", loadMpi);
+
+  function collectForm() {
+    var ano = onlyDigits($("ano").value);
+    if (ano.length === 2) ano = "20" + ano;
+    return {
+      amount: parseValor($("valor").value),
+      paymentMethod: tipo,
+      installments: tipo === "credit" ? parseInt(sel.value, 10) || 1 : 1,
+      cardNumber: onlyDigits($("cardNumber").value),
+      expirationMonth: onlyDigits($("mes").value),
+      expirationYear: ano,
+      name: $("nome").value.trim(),
+      customerId: onlyDigits($("doc").value),
+      email: $("email").value.trim(),
+      phone: onlyDigits($("fone").value),
+      street1: $("endereco").value.trim(),
+      street2: $("complemento").value.trim(),
+      city: $("cidade").value.trim(),
+      state: $("uf").value.trim().toUpperCase(),
+      zip: onlyDigits($("cep").value)
+    };
+  }
+  function validateForm(f) {
+    var miss = [];
+    if (!f.amount) miss.push("Valor");
+    if (f.cardNumber.length < 12) miss.push("Número do cartão");
+    if (!(+f.expirationMonth >= 1 && +f.expirationMonth <= 12)) miss.push("Mês");
+    if (f.expirationYear.length !== 4) miss.push("Ano");
+    if (!f.name) miss.push("Nome no cartão");
+    if (!f.email) miss.push("E-mail");
+    if (!f.phone) miss.push("Telefone");
+    if (!f.street1) miss.push("Endereço");
+    if (!f.city) miss.push("Cidade");
+    if (f.state.length !== 2) miss.push("UF");
+    if (f.zip.length !== 8) miss.push("CEP");
+    return miss;
+  }
+
+  function postJson(url, body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); });
+  }
+  function errText(r) {
+    var d = r.data || {};
+    var t = (d.message || d.error || "Erro") + " (HTTP " + r.status + ")";
+    if (d.details) t += "\n" + (typeof d.details === "string" ? d.details : JSON.stringify(d.details, null, 2));
+    return t;
+  }
+
+  function startAuth() {
+    if (busy || !mpiLoaded) return;
+    showErr("");
+    var f = collectForm();
+    var miss = validateForm(f);
+    if (miss.length) { showErr("Preencha corretamente: " + miss.join(", ")); return; }
+    busy = true; $("btnAuth").disabled = true;
+    lastForm = f;
+    $("result").classList.add("hidden");
+    setStatus("Iniciando sessão 3DS (AUTH + INIT)...");
+    postJson("/api/init", { orderNumber: orderNumber, amount: String(f.amount) }).then(function (r) {
+      if (!r.ok) throw new Error(errText(r));
+      session = r.data;
+      mpiReady = false;
+      setStatus("Inicializando MPI...");
+      pendingAfterReady = function () { enroll(f); };
+      MPI.init(session.referenceId, session.token);
+      // segurança: se onReady não vier em 20s
+      setTimeout(function () { if (pendingAfterReady && busy) { pendingAfterReady = null; busy = false; $("btnAuth").disabled = false; showErr("O MPI não ficou pronto (onReady) em 20s. Verifique a conexão e tente novamente."); setStatus(""); } }, 20000);
+    }).catch(function (e) { busy = false; $("btnAuth").disabled = false; showErr(String(e.message || e)); setStatus(""); });
+  }
+
+  function enroll(f) {
+    setStatus("Autenticando cartão (ENROLL)...");
+    try { MPI.updateCard(); } catch (e) {}
+    var bi = {};
+    try { bi = MPIHelpers.getBrowserInfo() || {}; } catch (e) {}
+    var body = Object.assign({}, f, { sessionId: session.sessionId, orderNumber: session.orderNumber || orderNumber, browserInfo: bi });
+    postJson("/api/enroll", body).then(function (r) {
+      if (!r.ok) throw new Error(errText(r));
+      var d = r.data;
+      if (Number(d.status) === 2 && d.challenge) {
+        setStatus("Desafio solicitado pelo emissor. Conclua a verificação.");
+        showChallenge(d.challenge, f);
+      } else {
+        busy = false; $("btnAuth").disabled = false; setStatus("");
+        renderResult(d);
+      }
+    }).catch(function (e) { busy = false; $("btnAuth").disabled = false; showErr(String(e.message || e)); setStatus(""); });
+  }
+
+  function showChallenge(ch, f) {
+    var order;
+    try {
+      var b = MPIHelpers.getOrderBuilder()
+        .withOrderDetails(session.orderNumber || orderNumber, "986", "S")
+        .withTransaction(ch.TransactionId)
+        .withCard(f.cardNumber, parseInt(f.expirationMonth, 10), parseInt(f.expirationYear, 10))
+        .withEmail1(f.email)
+        .withBillingAddress(f.name, f.street1, f.street2 || "", f.city, f.state, f.zip, "BR", f.phone);
+      order = b.build();
+    } catch (e) { order = undefined; }
+    MPI.challenge({ acsUrl: ch.AcsUrl, payload: ch.Pareq, transactionId: ch.TransactionId }, order);
+  }
+
+  function doValidate(transactionId) {
+    setStatus("Validando após o desafio (VALIDATE)...");
+    postJson("/api/validate", { sessionId: session.sessionId, transactionId: transactionId }).then(function (r) {
+      busy = false; $("btnAuth").disabled = false; setStatus("");
+      if (!r.ok) { showErr(errText(r)); return; }
+      r.data.afterChallenge = true;
+      renderResult(r.data);
+    }).catch(function (e) { busy = false; $("btnAuth").disabled = false; showErr(String(e.message || e)); setStatus(""); });
+  }
+
+  // ---------- Resultado ----------
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var copyTexts = {};
+  function renderResult(d) {
+    var a = d.authentication || {};
+    var st = d.status === null || d.status === undefined ? null : Number(d.status);
+    var badge = $("badge");
+    if (d.errorEvent) { badge.className = "badge b-err"; badge.textContent = "Erro"; }
+    else if (st === 1) { badge.className = "badge b-ok"; badge.textContent = "Autenticado"; }
+    else if (st === 0) { badge.className = "badge b-warn"; badge.textContent = "Não autenticado"; }
+    else if (st === 2) { badge.className = "badge b-info"; badge.textContent = "Desafio pendente"; }
+    else { badge.className = "badge b-err"; badge.textContent = "Erro"; }
+
+    var reason = "";
+    if (d.errorEvent) reason = "ReturnCode: " + (d.errorEvent.ReturnCode || "-") + " · " + (d.errorEvent.ReturnMessage || "");
+    else if (d.reason) reason = "Motivo " + (d.reason.Code || "-") + ": " + (d.reason.Message || "") + " · Status " + st + (d.afterChallenge ? " (após desafio)" : "");
+    $("reasonLbl").textContent = reason;
+
+    var refId = d.referenceId || (session && session.referenceId) || null;
+    var rows = [
+      ["Cavv", a.Cavv], ["Xid", a.Xid], ["Eci", a.Eci], ["Version", a.Version],
+      ["ReferenceId", refId], ["DS Trans. ID", a.DirectoryServerTransactionId]
+    ];
+    if (d.errorEvent && d.errorEvent.ReferenceId) rows[4][1] = rows[4][1] || d.errorEvent.ReferenceId;
+    $("kvList").innerHTML = rows.map(function (r, i) {
+      var v = r[1] === null || r[1] === undefined || r[1] === "" ? "null" : String(r[1]);
+      copyTexts["kv" + i] = v;
+      return '<div class="kv"><div class="k">' + esc(r[0]) + '</div><div class="v">' + esc(v) + '</div><button type="button" data-copy="kv' + i + '">Copiar</button></div>';
+    }).join("");
+
+    var eciNum = a.Eci === null || a.Eci === undefined || a.Eci === "" ? null : (isNaN(Number(a.Eci)) ? a.Eci : Number(a.Eci));
+    var ext = { Cavv: a.Cavv || null, Xid: a.Xid || null, Eci: eciNum, Version: a.Version || null, ReferenceID: refId };
+    $("jsonExt").textContent = JSON.stringify(ext, null, 2);
+
+    var f = lastForm || collectForm();
+    var pm = d.paymentMethod || f.paymentMethod;
+    var card = { CardNumber: f.cardNumber, Holder: f.name, ExpirationDate: String(f.expirationMonth).padStart(2, "0") + "/" + f.expirationYear, SecurityCode: "<CVV>", Brand: detectBrand(f.cardNumber) };
+    var payment;
+    if (pm === "debit") payment = { Type: "DebitCard", Amount: f.amount, Authenticate: true, DebitCard: card, ExternalAuthentication: ext };
+    else payment = { Type: "CreditCard", Amount: f.amount, Installments: f.installments, Capture: true, Authenticate: true, CreditCard: card, ExternalAuthentication: ext };
+    $("payTitle").textContent = "Payment " + (pm === "debit" ? "DebitCard" : "CreditCard") + " para autorização";
+    $("jsonPay").textContent = JSON.stringify({ MerchantOrderId: d.orderNumber || orderNumber, Payment: payment }, null, 2);
+
+    $("result").classList.remove("hidden");
+    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function detectBrand(n) {
+    n = String(n || "");
+    if (/^4/.test(n)) return "Visa";
+    if (/^(5[1-5]|2[2-7])/.test(n)) return "Master";
+    if (/^(4011|4312|4389|4514|4573|5041|5066|5067|509|6277|6362|6363|650|6516|6550)/.test(n)) return "Elo";
+    if (/^3[47]/.test(n)) return "Amex";
+    if (/^(606282|3841)/.test(n)) return "Hipercard";
+    return "Visa";
+  }
+
+  function copy(text, btn) {
+    var done = function () { if (btn) { var o = btn.textContent; btn.textContent = "Copiado!"; setTimeout(function () { btn.textContent = o; }, 1500); } };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { fallback(text); done(); });
+    else { fallback(text); done(); }
+  }
+  function fallback(text) {
+    var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("button[data-copy]");
+    if (b) copy(copyTexts[b.getAttribute("data-copy")] || "", b);
+  });
+  $("copyExt").addEventListener("click", function () { copy($("jsonExt").textContent, this); });
+  $("copyPay").addEventListener("click", function () { copy($("jsonPay").textContent, this); });
+
+  $("btnAuth").addEventListener("click", startAuth);
+  $("form").addEventListener("submit", function (e) { e.preventDefault(); startAuth(); });
+
+  // Nova autenticação: recarrega a página (nova sessão MPI limpa), preservando os dados preenchidos (sem o cartão).
+  $("btnNew").addEventListener("click", function () {
+    try {
+      var keep = {};
+      ["valor", "mes", "ano", "nome", "doc", "email", "fone", "endereco", "complemento", "cidade", "uf", "cep"].forEach(function (id) { keep[id] = $(id).value; });
+      keep.__tipo = tipo;
+      sessionStorage.setItem("3ds-form", JSON.stringify(keep));
+    } catch (e) {}
+    location.reload();
+  });
+  try {
+    var saved = sessionStorage.getItem("3ds-form");
+    if (saved) {
+      sessionStorage.removeItem("3ds-form");
+      var k = JSON.parse(saved);
+      Object.keys(k).forEach(function (id) { if (id !== "__tipo" && $(id)) $(id).value = k[id]; });
+      if (k.__tipo === "credit") document.querySelector('#tipoSeg button[data-v="credit"]').click();
+    }
+  } catch (e) {}
+})();
+<\/script>
+</body>
+</html>
